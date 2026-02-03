@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package stream.v1;
+
+option go_package = "github.com/leviackerman/maltose/proto/stream/v1;streampb";
+
+// StreamService is a bidirectional streaming service for real-time events.
+service StreamService {
+  // StreamEvents establishes a bidirectional stream for sending and receiving events.
+  rpc StreamEvents(stream StreamEvent) returns (stream StreamEvent);
+}
+
+// StreamEvent represents a single event in the stream.
+message StreamEvent {
+  // client_id identifies the sender of this event.
+  string client_id = 1;
+
+  // event_type categorizes the event (e.g., "ping", "data", "ack").
+  string event_type = 2;
+
+  // payload is the opaque data carried by the event.
+  bytes payload = 3;
+
+  // timestamp is the Unix nanosecond timestamp of the event.
+  int64 timestamp = 4;
+}
