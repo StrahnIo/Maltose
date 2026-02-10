@@ -1,5 +1,5 @@
 // Command maltose is the main entry point for the Maltose service.
-// It starts a TCP listener, gRPC streaming server, and HTTP/2 SSE server,
+// It initializes the TCP stack and streaming clients (gRPC, HTTP/2, HTTP/3),
 // then waits for a shutdown signal.
 package main
 
@@ -8,25 +8,22 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
-	"google.golang.org/grpc"
-
 	maltosegrpc "github.com/leviackerman/maltose/internal/grpc"
 	maltosehttp2 "github.com/leviackerman/maltose/internal/http2"
+	maltosehttp3 "github.com/leviackerman/maltose/internal/http3"
 	maltosetcp "github.com/leviackerman/maltose/internal/tcp"
+	streampb "github.com/leviackerman/maltose/proto/stream/v1"
 )
 
 func main() {
-	grpcPort := flag.Int("grpc-port", 9090, "gRPC server port")
-	httpPort := flag.Int("http-port", 8080, "HTTP/2 SSE server port")
+	grpcTarget := flag.String("grpc-target", "", "gRPC server target (e.g., localhost:9090)")
+	http2Target := flag.String("http2-target", "", "HTTP/2 SSE server URL (e.g., http://localhost:8080/events)")
+	http3Target := flag.String("http3-target", "", "HTTP/3 server address (e.g., localhost:4433)")
 	tcpPort := flag.Int("tcp-port", 0, "TCP stack listener port (0 = disabled)")
 	flag.Parse()
 
@@ -46,41 +43,23 @@ func main() {
 		go acceptLoop(listener)
 	}
 
-	// Start gRPC server.
-	grpcListener, err := net.Listen("tcp", fmt.Sprintf(":%d", *grpcPort))
-	if err != nil {
-		log.Fatalf("grpc: failed to listen on port %d: %v", *grpcPort, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Connect gRPC streaming client if a target was specified.
+	if *grpcTarget != "" {
+		go connectGRPC(ctx, *grpcTarget)
 	}
 
-	grpcServer := grpc.NewServer()
-	streamServer := maltosegrpc.NewStreamServer()
-	streamServer.Register(grpcServer)
-
-	go func() {
-		log.Printf("grpc: listening on :%d", *grpcPort)
-		if err := grpcServer.Serve(grpcListener); err != nil {
-			log.Fatalf("grpc: serve error: %v", err)
-		}
-	}()
-
-	// Start HTTP/2 SSE server.
-	sseServer := maltosehttp2.NewServer()
-	h2Handler := h2c.NewHandler(sseServer.Handler(), &http2.Server{})
-
-	httpServer := &http.Server{
-		Addr:    fmt.Sprintf(":%d", *httpPort),
-		Handler: h2Handler,
+	// Connect HTTP/2 SSE client if a target was specified.
+	if *http2Target != "" {
+		go connectHTTP2(ctx, *http2Target)
 	}
 
-	go func() {
-		log.Printf("http2: listening on :%d", *httpPort)
-		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("http2: serve error: %v", err)
-		}
-	}()
-
-	// Start a goroutine to periodically broadcast a heartbeat event.
-	go heartbeat(sseServer)
+	// Connect HTTP/3 QUIC client if a target was specified.
+	if *http3Target != "" {
+		go connectHTTP3(ctx, *http3Target)
+	}
 
 	// Wait for shutdown signal.
 	quit := make(chan os.Signal, 1)
@@ -88,13 +67,7 @@ func main() {
 	sig := <-quit
 	log.Printf("signal: received %v, shutting down", sig)
 
-	// Graceful shutdown.
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	grpcServer.GracefulStop()
-	httpServer.Shutdown(ctx)
-
+	cancel()
 	log.Println("shutdown complete")
 }
 
@@ -111,15 +84,97 @@ func acceptLoop(l maltosetcp.Listener) {
 	}
 }
 
-// heartbeat sends a periodic heartbeat event to all SSE clients.
-func heartbeat(s *maltosehttp2.Server) {
-	ticker := time.NewTicker(5 * time.Second)
+// connectGRPC connects the gRPC streaming client and streams events.
+func connectGRPC(ctx context.Context, target string) {
+	client, err := maltosegrpc.NewStreamClient(ctx, target)
+	if err != nil {
+		log.Printf("grpc: failed to connect to %s: %v", target, err)
+		return
+	}
+	defer client.Close()
+
+	sender, receiver, err := client.StreamEvents(ctx)
+	if err != nil {
+		log.Printf("grpc: failed to open stream to %s: %v", target, err)
+		return
+	}
+	defer receiver.Close()
+	defer sender.CloseSend()
+
+	log.Printf("grpc: connected to %s", target)
+
+	go func() {
+		for event := range receiver.Events() {
+			log.Printf("grpc: received event type=%s from=%s", event.EventType, event.ClientId)
+		}
+	}()
+
+	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		s.Broadcast(maltosehttp2.Event{
-			Type: "heartbeat",
-			Data: time.Now().UTC().Format(time.RFC3339),
-		})
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			err := sender.Send(&streampb.StreamEvent{
+				ClientId:  "maltose-client",
+				EventType: "ping",
+				Payload:   []byte("hello"),
+			})
+			if err != nil {
+				log.Printf("grpc: send error: %v", err)
+				return
+			}
+		}
 	}
+}
+
+// connectHTTP2 connects the HTTP/2 SSE client and streams events.
+func connectHTTP2(ctx context.Context, url string) {
+	client, err := maltosehttp2.NewClient(ctx, url)
+	if err != nil {
+		log.Printf("http2: failed to connect to %s: %v", url, err)
+		return
+	}
+	defer client.Close()
+
+	log.Printf("http2: connected to %s", url)
+
+	for event := range client.Events() {
+		log.Printf("http2: received event type=%s data=%s", event.Type, event.Data)
+	}
+}
+
+// connectHTTP3 connects the HTTP/3 QUIC client and streams data.
+func connectHTTP3(ctx context.Context, addr string) {
+	client, err := maltosehttp3.NewClient(addr)
+	if err != nil {
+		log.Printf("http3: failed to connect to %s: %v", addr, err)
+		return
+	}
+	defer client.Close()
+
+	log.Printf("http3: connected to %s", addr)
+
+	stream, err := client.OpenStream(ctx)
+	if err != nil {
+		log.Printf("http3: failed to open stream: %v", err)
+		return
+	}
+	defer stream.Close()
+
+	_, err = stream.Write([]byte("hello from maltose"))
+	if err != nil {
+		log.Printf("http3: write error: %v", err)
+		return
+	}
+
+	buf := make([]byte, 4096)
+	n, err := stream.Read(buf)
+	if err != nil {
+		log.Printf("http3: read error: %v", err)
+		return
+	}
+	log.Printf("http3: received response: %s", string(buf[:n]))
 }
