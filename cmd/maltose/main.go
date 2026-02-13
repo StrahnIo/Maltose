@@ -16,6 +16,7 @@ import (
 	maltosegrpc "github.com/leviackerman/maltose/internal/grpc"
 	maltosehttp2 "github.com/leviackerman/maltose/internal/http2"
 	maltosehttp3 "github.com/leviackerman/maltose/internal/http3"
+	maltoseopenai "github.com/leviackerman/maltose/internal/openai"
 	maltosetcp "github.com/leviackerman/maltose/internal/tcp"
 	streampb "github.com/leviackerman/maltose/proto/stream/v1"
 )
@@ -24,6 +25,7 @@ func main() {
 	grpcTarget := flag.String("grpc-target", "", "gRPC server target (e.g., localhost:9090)")
 	http2Target := flag.String("http2-target", "", "HTTP/2 SSE server URL (e.g., http://localhost:8080/events)")
 	http3Target := flag.String("http3-target", "", "HTTP/3 server address (e.g., localhost:4433)")
+	openAIKey := flag.String("openai-api-key", "", "OpenAI API key for chat completions")
 	tcpPort := flag.Int("tcp-port", 0, "TCP stack listener port (0 = disabled)")
 	flag.Parse()
 
@@ -59,6 +61,11 @@ func main() {
 	// Connect HTTP/3 QUIC client if a target was specified.
 	if *http3Target != "" {
 		go connectHTTP3(ctx, *http3Target)
+	}
+
+	// Initialize OpenAI client if an API key was provided.
+	if *openAIKey != "" {
+		go runOpenAI(ctx, *openAIKey)
 	}
 
 	// Wait for shutdown signal.
@@ -177,4 +184,30 @@ func connectHTTP3(ctx context.Context, addr string) {
 		return
 	}
 	log.Printf("http3: received response: %s", string(buf[:n]))
+}
+
+// runOpenAI creates an OpenAI client and sends a demo chat completion.
+func runOpenAI(ctx context.Context, apiKey string) {
+	client := maltoseopenai.NewClient(apiKey)
+
+	resp, err := client.CreateChatCompletion(ctx, maltoseopenai.ChatRequest{
+		Model: "gpt-4o-mini",
+		Messages: []maltoseopenai.Message{
+			{Role: maltoseopenai.RoleUser, Content: "Say hello in one word."},
+		},
+		MaxTokens:   10,
+		Temperature: 0,
+	})
+	if err != nil {
+		log.Printf("openai: chat completion error: %v", err)
+		return
+	}
+
+	if len(resp.Choices) > 0 {
+		log.Printf("openai: response: %s", resp.Choices[0].Message.Content)
+	}
+	if resp.Usage != nil {
+		log.Printf("openai: tokens: %d prompt + %d completion = %d total",
+			resp.Usage.PromptTokens, resp.Usage.CompletionTokens, resp.Usage.TotalTokens)
+	}
 }
