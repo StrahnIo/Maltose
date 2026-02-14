@@ -14,12 +14,12 @@ const doneSentinel = "[DONE]"
 // Stream provides channel-based iteration over SSE streaming chunks.
 // Create one via CreateChatCompletionStream or CreateCompletionStream.
 type Stream struct {
-	body   io.ReadCloser
+	body    io.ReadCloser
 	scanner *bufio.Scanner
-	chunk  *StreamChunk
-	err    error
-	mu     sync.Mutex
-	closed bool
+	chunk   *StreamChunk
+	err     error
+	mu      sync.Mutex
+	closed  bool
 }
 
 // NewStream creates a new Stream from an SSE response body.

@@ -12,9 +12,9 @@ const (
 
 // FinishReason constants.
 const (
-	FinishReasonStop   = "stop"
-	FinishReasonLength = "length"
-	FinishReasonToolCalls = "tool_calls"
+	FinishReasonStop          = "stop"
+	FinishReasonLength        = "length"
+	FinishReasonToolCalls     = "tool_calls"
 	FinishReasonContentFilter = "content_filter"
 )
 
@@ -42,17 +42,17 @@ type ToolCallFunction struct {
 
 // ChatRequest is the request body for the Chat Completions API.
 type ChatRequest struct {
-	Model       string    `json:"model"`
-	Messages    []Message `json:"messages"`
-	MaxTokens   int       `json:"max_tokens,omitempty"`
-	Temperature float64   `json:"temperature,omitempty"`
-	TopP        float64   `json:"top_p,omitempty"`
-	N           int       `json:"n,omitempty"`
-	Stream      bool      `json:"stream,omitempty"`
-	Stop        []string  `json:"stop,omitempty"`
-	PresencePenalty  float64 `json:"presence_penalty,omitempty"`
-	FrequencyPenalty float64 `json:"frequency_penalty,omitempty"`
-	User        string    `json:"user,omitempty"`
+	Model            string    `json:"model"`
+	Messages         []Message `json:"messages"`
+	MaxTokens        int       `json:"max_tokens,omitempty"`
+	Temperature      float64   `json:"temperature,omitempty"`
+	TopP             float64   `json:"top_p,omitempty"`
+	N                int       `json:"n,omitempty"`
+	Stream           bool      `json:"stream,omitempty"`
+	Stop             []string  `json:"stop,omitempty"`
+	PresencePenalty  float64   `json:"presence_penalty,omitempty"`
+	FrequencyPenalty float64   `json:"frequency_penalty,omitempty"`
+	User             string    `json:"user,omitempty"`
 }
 
 // ChatResponse is the response body from the Chat Completions API.
@@ -81,17 +81,17 @@ type Usage struct {
 
 // CompletionRequest is the request body for the legacy Completions API.
 type CompletionRequest struct {
-	Model       string   `json:"model"`
-	Prompt      string   `json:"prompt"`
-	MaxTokens   int      `json:"max_tokens,omitempty"`
-	Temperature float64  `json:"temperature,omitempty"`
-	TopP        float64  `json:"top_p,omitempty"`
-	N           int      `json:"n,omitempty"`
-	Stream      bool     `json:"stream,omitempty"`
-	Stop        []string `json:"stop,omitempty"`
-	PresencePenalty  float64 `json:"presence_penalty,omitempty"`
-	FrequencyPenalty float64 `json:"frequency_penalty,omitempty"`
-	User        string   `json:"user,omitempty"`
+	Model            string   `json:"model"`
+	Prompt           string   `json:"prompt"`
+	MaxTokens        int      `json:"max_tokens,omitempty"`
+	Temperature      float64  `json:"temperature,omitempty"`
+	TopP             float64  `json:"top_p,omitempty"`
+	N                int      `json:"n,omitempty"`
+	Stream           bool     `json:"stream,omitempty"`
+	Stop             []string `json:"stop,omitempty"`
+	PresencePenalty  float64  `json:"presence_penalty,omitempty"`
+	FrequencyPenalty float64  `json:"frequency_penalty,omitempty"`
+	User             string   `json:"user,omitempty"`
 }
 
 // CompletionResponse is the response body from the legacy Completions API.
@@ -113,10 +113,10 @@ type CompletionChoice struct {
 
 // StreamChunk represents a single delta chunk from a streaming response.
 type StreamChunk struct {
-	ID      string        `json:"id"`
-	Object  string        `json:"object"`
-	Created int64         `json:"created"`
-	Model   string        `json:"model"`
+	ID      string         `json:"id"`
+	Object  string         `json:"object"`
+	Created int64          `json:"created"`
+	Model   string         `json:"model"`
 	Choices []StreamChoice `json:"choices"`
 }
 
@@ -128,8 +128,11 @@ type StreamChoice struct {
 }
 
 // StreamDelta represents the content delta in a streaming chunk.
+// For chat completions, Content is populated.
+// For legacy completions, Text is populated.
 type StreamDelta struct {
 	Role      string     `json:"role,omitempty"`
 	Content   string     `json:"content,omitempty"`
+	Text      string     `json:"text,omitempty"`
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
 }

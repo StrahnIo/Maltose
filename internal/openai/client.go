@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	defaultBaseURL    = "https://api.openai.com/v1"
-	defaultUserAgent  = "maltose/openai"
-	requestTimeout    = 60 * time.Second
-	httpMethodPost    = "POST"
+	defaultBaseURL   = "https://api.openai.com/v1"
+	defaultUserAgent = "maltose/openai"
+	requestTimeout   = 60 * time.Second
+	httpMethodPost   = "POST"
 )
 
 // Client is an OOP-style client for the OpenAI Completions API.
@@ -60,7 +60,7 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 	baseURL, _ := url.Parse(defaultBaseURL)
 
 	c := &Client{
-		apiKey: apiKey,
+		apiKey:  apiKey,
 		baseURL: baseURL,
 		httpClient: &http.Client{
 			Timeout: requestTimeout,
