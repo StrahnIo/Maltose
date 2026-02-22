@@ -1,13 +1,10 @@
-package crypto
 // Package crypto provides a unified cryptography module for the Maltose project.
 // It defines core types, enums, and interfaces for hashing, encryption, signing,
 // and key management, along with a MasterIssuer orchestrator.
 package crypto
 
 import (
-	"crypto"
 	"errors"
-	"io"
 )
 
 // ============================================================================
@@ -315,6 +312,4 @@ var (
 	ErrNotSupported         = errors.New("operation not supported by this algorithm")
 )
 
-// Ensure crypto.Hash is used (import reference).
-var _ crypto.Hash
-var _ io.Reader
+// _ is a compile-time check placeholder (unused imports removed).
