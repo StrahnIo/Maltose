@@ -1,8 +1,7 @@
 package signing
-package signing
 
 import (
-	"crypto"
+	stdcrypto "crypto"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -45,7 +44,7 @@ func (s *PGPSigner) Sign(data []byte, privateKey *crypto.KeyPair) ([]byte, error
 	}
 
 	hashed := sha256.Sum256(data)
-	signature, err := rsa.SignPSS(rand.Reader, rsaKey, crypto.SHA256, hashed[:], nil)
+	signature, err := rsa.SignPSS(rand.Reader, rsaKey, stdcrypto.SHA256, hashed[:], nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", crypto.ErrSigningFailed, err)
 	}
@@ -71,7 +70,7 @@ func (s *PGPSigner) Verify(data, signature []byte, publicKey *crypto.KeyPair) (b
 	}
 
 	hashed := sha256.Sum256(data)
-	if err := rsa.VerifyPSS(rsaKey, crypto.SHA256, hashed[:], signature, nil); err != nil {
+	if err := rsa.VerifyPSS(rsaKey, stdcrypto.SHA256, hashed[:], signature, nil); err != nil {
 		return false, nil
 	}
 

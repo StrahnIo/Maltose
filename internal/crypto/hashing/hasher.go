@@ -1,4 +1,3 @@
-package hashing
 // Package hashing provides implementations of supported hash algorithms:
 // SHA-2 (256/384/512), Keccak (256/512), and Argon2id.
 package hashing

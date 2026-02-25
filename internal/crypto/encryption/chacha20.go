@@ -28,7 +28,7 @@ func (e *ChaCha20Encryptor) Encrypt(plaintext, key, additionalData []byte) ([]by
 		return nil, fmt.Errorf("%w: chacha20-poly1305 requires 32-byte key, got %d", crypto.ErrInvalidKey, len(key))
 	}
 
-	aead, err := chacha20poly1305.New(key)
+	aead, err := chacha20poly1305.NewX(key)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", crypto.ErrEncryptionFailed, err)
 	}
@@ -42,7 +42,7 @@ func (e *ChaCha20Encryptor) Encrypt(plaintext, key, additionalData []byte) ([]by
 	return append(nonce, ciphertext...), nil
 }
 
-// Decrypt decrypts ciphertext using ChaCha20-Poly1305.
+// Decrypt decrypts ciphertext using ChaCha20-Poly1305 (XChaCha20).
 // key must be 32 bytes.
 // Expects ciphertext in format: nonce || ciphertext || tag.
 func (e *ChaCha20Encryptor) Decrypt(ciphertext, key, additionalData []byte) ([]byte, error) {
@@ -50,7 +50,7 @@ func (e *ChaCha20Encryptor) Decrypt(ciphertext, key, additionalData []byte) ([]b
 		return nil, fmt.Errorf("%w: chacha20-poly1305 requires 32-byte key, got %d", crypto.ErrInvalidKey, len(key))
 	}
 
-	aead, err := chacha20poly1305.New(key)
+	aead, err := chacha20poly1305.NewX(key)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", crypto.ErrDecryptionFailed, err)
 	}

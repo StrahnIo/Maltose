@@ -1,5 +1,4 @@
 package keys
-package keys
 
 import (
 	"crypto/ecdsa"
@@ -210,25 +209,15 @@ func generateECDSA(curve elliptic.Curve, kt crypto.KeyType) (*crypto.KeyPair, er
 }
 
 func generateSecp256k1() (*crypto.KeyPair, error) {
-	privateKey, err := ecdsa.GenerateKey(secp256k1.S256(), rand.Reader)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", crypto.ErrKeyGenerationFailed, err)
-	}
-
-	privDER, err := x509.MarshalPKCS8PrivateKey(privateKey)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", crypto.ErrKeyGenerationFailed, err)
-	}
-
-	pubDER, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
+	priv, err := secp256k1.GeneratePrivateKey()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", crypto.ErrKeyGenerationFailed, err)
 	}
 
 	return &crypto.KeyPair{
 		Type:       crypto.KeyTypeECCk1,
-		PublicKey:  pubDER,
-		PrivateKey: privDER,
+		PublicKey:  priv.PubKey().SerializeCompressed(),
+		PrivateKey: priv.Serialize(),
 	}, nil
 }
 

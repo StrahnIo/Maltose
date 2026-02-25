@@ -47,10 +47,10 @@ func (a HashAlgorithm) String() string {
 type EncryptionAlgorithm int
 
 const (
-	EncUnknown   EncryptionAlgorithm = iota
-	AES256GCM                         // AES-256-GCM (hardware-accelerated)
-	ChaCha20Poly1305                  // ChaCha20-Poly1305
-	TwoFish                           // TwoFish-256
+	EncUnknown       EncryptionAlgorithm = iota
+	AES256GCM                            // AES-256-GCM (hardware-accelerated)
+	ChaCha20Poly1305                     // ChaCha20-Poly1305
+	TwoFish                              // TwoFish-256
 )
 
 func (a EncryptionAlgorithm) String() string {
@@ -71,11 +71,11 @@ type SigningAlgorithm int
 
 const (
 	SignUnknown SigningAlgorithm = iota
-	PGP                            // OpenPGP (RSA)
-	ECCr1                          // ECDSA secp256r1 (P-256)
-	ECCk1                          // ECDSA secp256k1
-	Ed25519                        // EdDSA Ed25519
-	BLS                            // BLS12-381
+	PGP                          // OpenPGP (RSA)
+	ECCr1                        // ECDSA secp256r1 (P-256)
+	ECCk1                        // ECDSA secp256k1
+	Ed25519                      // EdDSA Ed25519
+	BLS                          // BLS12-381
 )
 
 func (a SigningAlgorithm) String() string {
@@ -103,13 +103,13 @@ func (a SigningAlgorithm) String() string {
 type HardwareCapability int
 
 const (
-	CapNone            HardwareCapability = 0
-	CapAESNI           HardwareCapability = 1 << iota // AES-NI instructions
-	CapSHAExtensions                                   // SHA extensions
-	CapARMCE                                          // ARM Crypto Extensions
-	CapSGX                                            // Intel SGX
-	CapTPM                                            // Trusted Platform Module
-	CapHSM                                            // Hardware Security Module
+	CapNone          HardwareCapability = 0
+	CapAESNI         HardwareCapability = 1 << iota // AES-NI instructions
+	CapSHAExtensions                                // SHA extensions
+	CapARMCE                                        // ARM Crypto Extensions
+	CapSGX                                          // Intel SGX
+	CapTPM                                          // Trusted Platform Module
+	CapHSM                                          // Hardware Security Module
 )
 
 // Has reports whether the capability set includes the given capability.
@@ -119,11 +119,11 @@ func (c HardwareCapability) Has(cap HardwareCapability) bool {
 
 // FeatureSet describes the available features and constraints of a client.
 type FeatureSet struct {
-	Hardware     HardwareCapability
-	MaxKeySize   int
-	MaxMemoryMB  int
-	Parallelism  int
-	Label        string
+	Hardware    HardwareCapability
+	MaxKeySize  int
+	MaxMemoryMB int
+	Parallelism int
+	Label       string
 }
 
 // DefaultFeatureSet returns a feature set with sensible defaults.
@@ -175,11 +175,11 @@ func (k KeyType) String() string {
 
 // KeyPair holds a public/private key pair with metadata.
 type KeyPair struct {
-	Type      KeyType
-	PublicKey []byte
+	Type       KeyType
+	PublicKey  []byte
 	PrivateKey []byte
-	Label     string
-	ID        string
+	Label      string
+	ID         string
 }
 
 // KeyManager manages cryptographic keys for the system.
@@ -278,10 +278,10 @@ type Signer interface {
 
 // Client represents a client with specific capabilities and key material.
 type Client struct {
-	ID           string
-	FeatureSet   FeatureSet
-	Keys         []*KeyPair
-	Metadata     map[string]string
+	ID         string
+	FeatureSet FeatureSet
+	Keys       []*KeyPair
+	Metadata   map[string]string
 }
 
 // NewClient creates a new client with the given ID and feature set.

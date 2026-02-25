@@ -1,14 +1,11 @@
 package signing
 
 import (
-	"crypto/ecdsa"
-	"crypto/rand"
 	"crypto/sha256"
-	"crypto/x509"
 	"fmt"
-	"math/big"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
+	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 	"github.com/leviackerman/maltose/internal/crypto"
 )
 
@@ -24,59 +21,39 @@ func NewECCk1() *ECCk1Signer {
 }
 
 // Sign signs data using ECDSA on secp256k1.
-// The private key must be a DER-encoded PKCS8 ECDSA private key.
+// The private key must be a raw 32-byte secret scalar.
 func (s *ECCk1Signer) Sign(data []byte, privateKey *crypto.KeyPair) ([]byte, error) {
 	if privateKey == nil || len(privateKey.PrivateKey) == 0 {
 		return nil, fmt.Errorf("%w: no private key provided", crypto.ErrSigningFailed)
 	}
 
-	key, err := x509.ParsePKCS8PrivateKey(privateKey.PrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("%w: failed to parse ECC k1 private key: %v", crypto.ErrInvalidKey, err)
-	}
-
-	ecKey, ok := key.(*ecdsa.PrivateKey)
-	if !ok {
-		return nil, fmt.Errorf("%w: ECC k1 signer requires an ECDSA private key", crypto.ErrInvalidKey)
-	}
-
+	priv := secp256k1.PrivKeyFromBytes(privateKey.PrivateKey)
 	hashed := sha256.Sum256(data)
-	r, sSig, err := ecdsa.Sign(rand.Reader, ecKey, hashed[:])
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", crypto.ErrSigningFailed, err)
-	}
+	sig := ecdsa.Sign(priv, hashed[:])
 
-	// Encode as r||s (64 bytes for secp256k1).
-	sig := append(r.Bytes(), sSig.Bytes()...)
-	return sig, nil
+	return sig.Serialize(), nil
 }
 
 // Verify verifies an ECDSA secp256k1 signature.
-// Expects signature in r||s format (64 bytes).
+// The public key must be a compressed 33-byte secp256k1 public key.
+// Expects a DER-encoded signature.
 func (s *ECCk1Signer) Verify(data, signature []byte, publicKey *crypto.KeyPair) (bool, error) {
 	if publicKey == nil || len(publicKey.PublicKey) == 0 {
 		return false, fmt.Errorf("%w: no public key provided", crypto.ErrVerificationFailed)
 	}
 
-	key, err := x509.ParsePKIXPublicKey(publicKey.PublicKey)
+	pub, err := secp256k1.ParsePubKey(publicKey.PublicKey)
 	if err != nil {
-		return false, fmt.Errorf("%w: failed to parse ECC k1 public key: %v", crypto.ErrInvalidKey, err)
+		return false, fmt.Errorf("%w: failed to parse secp256k1 public key: %v", crypto.ErrInvalidKey, err)
 	}
 
-	ecKey, ok := key.(*ecdsa.PublicKey)
-	if !ok {
-		return false, fmt.Errorf("%w: ECC k1 verifier requires an ECDSA public key", crypto.ErrInvalidKey)
+	sig, err := ecdsa.ParseDERSignature(signature)
+	if err != nil {
+		return false, fmt.Errorf("%w: failed to parse DER signature: %v", crypto.ErrInvalidSignature, err)
 	}
-
-	if len(signature) != 64 {
-		return false, fmt.Errorf("%w: ECC k1 signature must be 64 bytes", crypto.ErrInvalidSignature)
-	}
-
-	r := new(big.Int).SetBytes(signature[:32])
-	sSig := new(big.Int).SetBytes(signature[32:])
 
 	hashed := sha256.Sum256(data)
-	return ecdsa.Verify(ecKey, hashed[:], r, sSig), nil
+	return sig.Verify(hashed[:], pub), nil
 }
 
 // Algorithm returns the signing algorithm identifier.
@@ -85,25 +62,19 @@ func (s *ECCk1Signer) Algorithm() crypto.SigningAlgorithm {
 }
 
 // GenerateECCk1Key generates a new secp256k1 key pair.
+// Returns a key pair with a 32-byte private key and 33-byte compressed public key.
 func GenerateECCk1Key() (*crypto.KeyPair, error) {
-	privateKey, err := ecdsa.GenerateKey(secp256k1.S256(), rand.Reader)
+	priv, err := secp256k1.GeneratePrivateKey()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", crypto.ErrKeyGenerationFailed, err)
 	}
 
-	privDER, err := x509.MarshalPKCS8PrivateKey(privateKey)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", crypto.ErrKeyGenerationFailed, err)
-	}
-
-	pubDER, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", crypto.ErrKeyGenerationFailed, err)
-	}
+	privBytes := priv.Serialize()
+	pubBytes := priv.PubKey().SerializeCompressed()
 
 	return &crypto.KeyPair{
 		Type:       crypto.KeyTypeECCk1,
-		PublicKey:  pubDER,
-		PrivateKey: privDER,
+		PublicKey:  pubBytes,
+		PrivateKey: privBytes,
 	}, nil
 }
