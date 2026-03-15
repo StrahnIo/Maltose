@@ -4,6 +4,7 @@ go 1.25.0
 
 require (
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
+	github.com/google/uuid v1.6.0
 	github.com/kilic/bls12-381 v0.1.0
 	github.com/quic-go/quic-go v0.60.0
 	golang.org/x/crypto v0.51.0
