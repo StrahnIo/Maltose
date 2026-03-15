@@ -67,10 +67,13 @@ func (f SubscriberFunc) OnEvent(event Event) {
 	f(event)
 }
 
-// subscriptionID is used internally to track subscribers by identity.
+// subscriptionID is an internal identifier for tracking subscribers.
+// It is used instead of comparing Subscriber interface values directly,
+// which would panic on function-adapter types like SubscriberFunc.
 type subscriptionID uint64
 
-// subscription wraps a Subscriber with a stable, comparable ID.
+// subscription pairs a subscriptionID with a Subscriber for internal
+// subscriber management in the Engine.
 type subscription struct {
 	id  subscriptionID
 	sub Subscriber
